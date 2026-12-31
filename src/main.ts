@@ -14,8 +14,8 @@ import { dayTitle, PLACE_TITLES } from './ui/titles';
 import { placeOf, visitAt } from './world/places';
 import { partOfDay } from './world/weather';
 
-/** Seconds from the splash until the result appears, and the longest it may take after a crash. */
-const SPLASH_TIME = 1.3, FALL_TIME = 3;
+/** Seconds to see it splash, pop up and shake itself before the result appears, and the longest that may take after a crash. */
+const SPLASH_TIME = 2, FALL_TIME = 3;
 const CHEERS: Record<number, string> = { 10: 'Nice flying!', 25: 'Soaring!', 50: 'Sky high!', 100: 'Unstoppable!' };
 const cheerFor = (score: number) => CHEERS[score] ?? (score > 100 && score % 50 === 0 ? `${score} and still going!` : undefined);
 
@@ -37,6 +37,7 @@ async function start(): Promise<void> {
       sound: true,
       timeOfDay: 'cycle',
       showFps: import.meta.env.DEV,
+      bird: 'chick',
     });
     const apply = () => { view.apply(settings); hud.showPerf(settings.showFps); hud.showSound(settings.sound); sound.setOn(settings.sound); };
     apply();
@@ -45,7 +46,7 @@ async function start(): Promise<void> {
     sound.prepare();
 
     /** What this run has already shown. `splashed` is when the bird reached the river, in seconds after the crash. */
-    const fresh = () => ({ score: 0, crashed: false, splashed: Infinity, visit: -1, part: -1 });
+    const fresh = () => ({ score: 0, crashed: false, splashed: Infinity, gasped: false, visit: -1, part: -1 });
     let seen = fresh();
     const restart = () => { sim.reset(newSeed()); view.reset(sim.seed); hud.banner.clear(); seen = fresh(); };
     const press = () => {
@@ -104,6 +105,7 @@ async function start(): Promise<void> {
         if (!inWater) { sound.play('crash'); view.celebrate('crash', 0); }
       }
       if (inWater && seen.splashed === Infinity) { seen.splashed = sim.sinceDeath; sound.play('splash'); view.celebrate('splash', 0); }
+      if (view.surfaced && !seen.gasped) { seen.gasped = true; sound.play('surface'); }
     };
 
     menu.open();

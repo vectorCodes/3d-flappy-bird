@@ -72,7 +72,8 @@ export class CinemaCamera {
     } else {
       this.motion.to(shot, { fov: 5, duration: 0.12, ease: 'power2.out' })
         .to(shot, { fov: -6, duration: 2.6, ease: 'power2.out' })
-        .to(shot, { chase: 0, angle: 1.05, distance: 4.6, height: 1.3, lift: -1, duration: 2.6, ease: 'power2.inOut' }, 0.1);
+        .to(shot, { chase: 0, angle: 1.05, distance: 3.9, height: 1.15, lift: 0.2, duration: 2.1, ease: 'power2.inOut' }, 0.1)
+        .to(shot, { distance: 4.8, lift: -1, duration: 0.8, ease: 'power2.inOut' }, 2.2); // up above the Game Over card
     }
   }
 

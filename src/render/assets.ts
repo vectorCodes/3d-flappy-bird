@@ -3,6 +3,7 @@ import {
   type DataTexture, type Texture,
 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FEATHERED, type Feathered } from '../core/birds';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 /** Metres covered by a distant-tree picture; matches SIZE in assets/blender/plants.py. */
@@ -16,6 +17,9 @@ const MODELS: Foliage[] = ['leaf', 'leaf', 'needle'];
 type Levels = [BufferGeometry, BufferGeometry];
 /** `desert` models have their own distant pictures, and a cactus has no leaves. */
 export interface TreeModel { foliage: Foliage; wood: Levels; leaf: Levels | null; far: BufferGeometry; desert: boolean }
+export type BirdParts = Record<'body' | 'wingL' | 'wingR' | 'tail' | 'beak' | 'eyes' | 'pupils', BufferGeometry>;
+const PIP_PARTS = ['body', 'head', 'scarf', 'eyes', 'pupils', 'upper-l', 'upper-r', 'fore-l', 'fore-r', 'leg-l', 'leg-r'] as const;
+export type PipParts = Record<(typeof PIP_PARTS)[number], BufferGeometry>;
 export interface Assets {
   sky: DataTexture;
   grass: Surface; sand: Surface; rock: Surface; bark: Surface;
@@ -24,7 +28,7 @@ export interface Assets {
   clouds: Texture; stars: Texture; moon: Texture;
   waterNormal: Texture; water: Texture; stone: Surface; feather: Texture;
   pipe: Record<'lip' | 'shaft' | 'elbow' | 'rocks', BufferGeometry>;
-  bird: Record<'body' | 'wingL' | 'wingR' | 'tail' | 'beak' | 'eyes' | 'pupils', BufferGeometry>;
+  birds: Record<Feathered, BirdParts>; pip: PipParts;
   grassClump: BufferGeometry; flower: BufferGeometry; rockShape: BufferGeometry; pyramid: BufferGeometry;
 }
 
@@ -42,7 +46,7 @@ export async function loadAssets(): Promise<Assets> {
     const [color, normal] = await Promise.all([image(name, isColor), image(`${name}-n`, false)]);
     return { color, normal };
   };
-  const [sky, plants, props, grass, sand, rock, bark, leaf, needle, treeFar, waterNormal, water, stone, feather, clouds, stars, moon, desert, frond, desertFar, pine] = await Promise.all([
+  const [sky, plants, props, grass, sand, rock, bark, leaf, needle, treeFar, waterNormal, water, stone, feather, clouds, stars, moon, desert, frond, desertFar, pine, birds, pip] = await Promise.all([
     new HDRLoader().setDataType(FloatType).loadAsync(url('sky.hdr')),
     new GLTFLoader().loadAsync(url('plants.glb')),
     new GLTFLoader().loadAsync(url('props.glb')),
@@ -51,11 +55,12 @@ export async function loadAssets(): Promise<Assets> {
     image('clouds', false), image('stars', false), image('moon', true),
     new GLTFLoader().loadAsync(url('desert.glb')), image('frond', true), image('desert-far', true),
     new GLTFLoader().loadAsync(url('pine.glb')),
+    new GLTFLoader().loadAsync(url('birds.glb')), new GLTFLoader().loadAsync(url('pip.glb')),
   ]);
 
   // The pine comes last, because it replaces the thinner one in plants.glb.
   const shapes = new Map<string, BufferGeometry>();
-  for (const file of [plants, props, desert, pine]) file.scene.traverse((o) => {
+  for (const file of [plants, props, desert, pine, birds, pip]) file.scene.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     const g = o.geometry as BufferGeometry;
     // The colour channel carries shader data, so rename it to stop three.js tinting with it.
@@ -67,6 +72,11 @@ export async function loadAssets(): Promise<Assets> {
     const g = shapes.get(name);
     if (!g) throw new Error(`The Blender models have no "${name}"`);
     return g;
+  };
+  /** The chick was here first, so its parts are just called "bird". */
+  const birdParts = (kind: Feathered): BirdParts => {
+    const part = (name: string) => shape(`${kind === 'chick' ? 'bird' : kind}-${name}`);
+    return { body: part('body'), wingL: part('wing-l'), wingR: part('wing-r'), tail: part('tail'), beak: part('beak'), eyes: part('eyes'), pupils: part('pupils') };
   };
   const trees = MODELS.map((foliage, i): TreeModel => ({
     foliage,
@@ -82,10 +92,8 @@ export async function loadAssets(): Promise<Assets> {
     sky, grass, sand, rock, bark, foliage: { leaf, needle, frond }, treeFar, desertFar, trees,
     waterNormal, water, stone, feather, clouds, stars, moon,
     pipe: { lip: shape('pipe-lip'), shaft: shape('pipe-shaft'), elbow: shape('pipe-elbow'), rocks: shape('pipe-rocks') },
-    bird: {
-      body: shape('bird-body'), wingL: shape('bird-wing-l'), wingR: shape('bird-wing-r'), tail: shape('bird-tail'),
-      beak: shape('bird-beak'), eyes: shape('bird-eyes'), pupils: shape('bird-pupils'),
-    },
+    birds: Object.fromEntries(FEATHERED.map((kind) => [kind, birdParts(kind)])) as Record<Feathered, BirdParts>,
+    pip: Object.fromEntries(PIP_PARTS.map((part) => [part, shape(`pip-${part}`)])) as PipParts,
     grassClump: shape('grass'), flower: shape('flower'), rockShape: shape('rock'), pyramid: shape('pyramid'),
   };
 }

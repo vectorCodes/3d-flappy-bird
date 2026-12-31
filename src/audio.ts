@@ -88,6 +88,11 @@ export const SOUNDS = {
     noise(ctx, out, at + 0.12, 0.7, 0.16, 'highpass', 1800, 4200, 0.1);
     for (let i = 0; i < 5; i++) tone(ctx, out, at + 0.25 + i * between(0.07, 0.11), 0.07, 0.06, between(420, 700), between(900, 1500));
   },
+  surface(ctx: Ctx, out: AudioNode, at: number) {
+    noise(ctx, out, at, 0.35, 0.3, 'lowpass', 900, 3600, 0.02);
+    noise(ctx, out, at + 0.08, 0.22, 0.07, 'bandpass', 1500, 2600, 0.08); // a gasp for air
+    for (let i = 0; i < 7; i++) noise(ctx, out, at + 0.62 + i * 0.075, 0.06, 0.13, 'highpass', 2600, 4200, 0.012); // shaking it off
+  },
   bird(ctx: Ctx, out: AudioNode, at: number) {
     const base = between(2300, 4200), notes = Math.floor(between(2, 6)), rise = between(0.75, 1.35), gap = between(0.09, 0.17);
     for (let i = 0; i < notes; i++) tone(ctx, out, at + i * gap, gap * 0.75, 0.05, base * between(0.94, 1.06), base * rise, 'sine', 0.015);
@@ -100,7 +105,7 @@ export const SOUNDS = {
   },
 };
 
-export type SoundName = 'flap' | 'pass' | 'milestone' | 'crash' | 'splash';
+export type SoundName = 'flap' | 'pass' | 'milestone' | 'crash' | 'splash' | 'surface';
 
 /** One audio device for the whole visit; each run wakes it on the first flap and puts it back to sleep. */
 class Sound {

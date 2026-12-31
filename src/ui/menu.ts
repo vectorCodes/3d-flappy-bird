@@ -1,7 +1,10 @@
 import { bestScore, resetBest } from '../core/best';
+import { BIRD_KINDS, type BirdKind } from '../core/birds';
 import type { Settings } from '../core/settings';
+import { FACES } from './faces';
 
 const el = (id: string) => document.getElementById(id)!;
+const NAMES: Record<BirdKind, string> = { chick: 'Chick', crow: 'Crow', pip: 'Pip' };
 const NOTES = {
   low: 'Smoothest. Less grass, no glow or light shafts.',
   medium: 'Balanced. Some grass and softer shadows.',
@@ -16,6 +19,7 @@ export class Menu {
   private confirming = false;
 
   constructor(private readonly settings: Settings, private readonly onChange: () => void, onStart: () => void) {
+    el('birds').innerHTML = BIRD_KINDS.map((kind) => `<button type="button" data-set="bird" data-value="${kind}"><svg viewBox="0 0 64 64" aria-hidden="true">${FACES[kind]}</svg>${NAMES[kind]}</button>`).join('');
     this.start.addEventListener('click', onStart);
     this.root.addEventListener('click', (e) => {
       const button = (e.target as Element).closest('button');
@@ -59,8 +63,8 @@ export class Menu {
     for (const p of this.root.querySelectorAll<HTMLElement>('.page')) p.hidden = p.dataset.page !== name;
     this.root.scrollTop = 0;
     const page = this.root.querySelector<HTMLElement>(`.page[data-page="${name}"]`)!;
-    // Coming back lands on the button that opened the page.
-    const target = (name === 'main' && page.querySelector<HTMLElement>(`[data-open="${from}"]`))
+    // Coming back lands on the button that opened the page; otherwise the menu is ready to start.
+    const target = (name === 'main' && (page.querySelector<HTMLElement>(`[data-open="${from}"]`) ?? this.start))
       || page.querySelector<HTMLElement>('[aria-pressed="true"]') || page.querySelector<HTMLElement>('button');
     target?.focus({ preventScroll: true });
   }
@@ -85,6 +89,12 @@ export class Menu {
   private navigate(e: KeyboardEvent): void {
     if (e.code === 'Escape') {
       if (this.root.querySelector<HTMLElement>('.page[data-page="main"]')!.hidden) this.page('main');
+      return;
+    }
+    const side = { ArrowRight: 1, ArrowLeft: -1 }[e.code];
+    if (side && !this.root.querySelector<HTMLElement>('.page[data-page="main"]')!.hidden) {
+      e.preventDefault();
+      this.choose('bird', BIRD_KINDS[(BIRD_KINDS.indexOf(this.settings.bird) + side + BIRD_KINDS.length) % BIRD_KINDS.length]!);
       return;
     }
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code];

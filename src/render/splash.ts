@@ -1,5 +1,5 @@
 import { CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, type Texture } from 'three/webgpu';
-import { cos, float, mix, positionGeometry, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { cos, float, fract, mix, positionGeometry, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { FloatingOrigin } from '../world/origin';
 import { ambientLight, sunLight } from './lighting';
 
@@ -7,12 +7,16 @@ import { ambientLight, sunLight } from './lighting';
 const LASTS = 3;
 const REACH = 5;
 
-/** What the river does when the bird falls in: a crown of water jumps up around it, then rings of foam spread out. */
+/** What the river does when the bird falls in: a crown of water jumps up around it, then rings of foam spread out.
+ * Small ripples keep coming from the bird for as long as it floats there. */
 export class Splash {
   readonly root = new Group();
   private readonly age = uniform(LASTS);
   /** World space, so origin jumps don't matter. */
   private readonly at = new Vector3();
+  private readonly burst = new Group();
+  private readonly wake: Mesh;
+  private readonly stir = uniform(0);
   private compiled = false;
 
   constructor(water: Texture) {
@@ -59,14 +63,33 @@ export class Splash {
     for (const mesh of [flat, sheet]) {
       mesh.frustumCulled = false;
       mesh.renderOrder = 2;
-      this.root.add(mesh);
+      this.burst.add(mesh);
     }
+
+    const ripples = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    {
+      const r = positionGeometry.xy.length().mul(2.8);
+      const bubbles = texture(water, positionGeometry.xy.mul(1.3)).g;
+      const ring = (offset: number) => {
+        const k = fract(time.mul(0.5).add(offset));
+        return r.sub(k.mul(2.1).add(0.35)).div(k.mul(0.05).add(0.05)).pow(2).negate().exp().mul(k.oneMinus().pow(1.4)).mul(smoothstep(0, 0.12, k));
+      };
+      const froth = smoothstep(0.75, 0.3, r).mul(smoothstep(0.3, 0.7, bubbles)).mul(0.5);
+      ripples.colorNode = vec3(0.88, 0.97, 0.97).mul(lit);
+      ripples.opacityNode = ring(0).add(ring(0.5)).mul(0.65).add(froth).clamp().mul(this.stir);
+    }
+    this.wake = new Mesh(new PlaneGeometry(2, 2), ripples);
+    this.wake.rotation.x = -Math.PI / 2;
+    this.wake.scale.setScalar(2.8);
+    this.wake.frustumCulled = false;
+    this.wake.renderOrder = 2;
+    this.root.add(this.burst, this.wake);
   }
 
   /** Both shaders are compiled now, so the splash can stay hidden until it's needed. */
   ready(): void { this.compiled = true; }
 
-  reset(): void { this.age.value = LASTS; }
+  reset(): void { this.age.value = LASTS; this.stir.value = 0; }
 
   /** x and z are in world space. */
   start(x: number, z: number): void {
@@ -74,9 +97,13 @@ export class Splash {
     this.age.value = 0;
   }
 
-  update(dt: number, origin: FloatingOrigin): void {
+  /** `bird` is where it floats, relative to the origin, and `stir` 0..1 is how much it ripples the water. */
+  update(dt: number, origin: FloatingOrigin, bird: { x: number; z: number }, stir: number): void {
+    this.stir.value = stir;
+    this.wake.visible = !this.compiled || stir > 0;
+    this.wake.position.set(bird.x, 0.035, bird.z);
     this.age.value = Math.min(this.age.value + dt, LASTS);
-    this.root.visible = !this.compiled || this.age.value < LASTS;
-    this.root.position.set(this.at.x - origin.x, 0, this.at.z - origin.z);
+    this.burst.visible = !this.compiled || this.age.value < LASTS;
+    this.burst.position.set(this.at.x - origin.x, 0, this.at.z - origin.z);
   }
 }

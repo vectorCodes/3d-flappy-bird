@@ -1,3 +1,5 @@
+import { BIRD_KINDS, type BirdKind } from './birds';
+
 export const QUALITIES = ['low', 'medium', 'high'] as const;
 export const TIMES = ['cycle', 'morning', 'afternoon', 'evening', 'night'] as const;
 export type Quality = (typeof QUALITIES)[number];
@@ -9,6 +11,7 @@ export interface Settings {
   sound: boolean;
   timeOfDay: TimeChoice;
   showFps: boolean;
+  bird: BirdKind;
 }
 
 const KEY = 'settings';
@@ -23,6 +26,7 @@ export function mergeSettings(defaults: Settings, saved: unknown): Settings {
     sound: typeof s.sound === 'boolean' ? s.sound : defaults.sound,
     timeOfDay: oneOf(TIMES, s.timeOfDay) ?? defaults.timeOfDay,
     showFps: typeof s.showFps === 'boolean' ? s.showFps : defaults.showFps,
+    bird: oneOf(BIRD_KINDS, s.bird) ?? defaults.bird,
   };
 }
 

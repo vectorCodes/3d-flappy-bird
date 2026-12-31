@@ -1,4 +1,5 @@
-import { PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'three/webgpu';
+import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'three/webgpu';
+import { fluffOf } from '../core/birds';
 import type { Settings } from '../core/settings';
 import { CONFIG } from '../game/config';
 import type { Sim } from '../game/sim';
@@ -8,7 +9,7 @@ import { skyOver, Weather, type Sky } from '../world/weather';
 import { World } from '../world/world';
 import type { Assets } from './assets';
 import { AutoScale } from './autoscale';
-import { BirdView } from './bird';
+import { BirdView, SURFACES } from './bird';
 import { CinemaCamera } from './cinema';
 import { Effects } from './effects';
 import { Fireflies } from './fireflies';
@@ -44,6 +45,10 @@ export class View {
   private pixelRatio = 1.5;
   private quality = '';
   private blur = 0;
+  /** Drops still to be thrown, in fractions. */
+  private dripping = 0;
+  /** True once whoever fell in has come up for air. */
+  surfaced = false;
   private readonly here: PathPoint = { x: 0, z: 0, yaw: 0 };
   private readonly front: PathPoint = { x: 0, z: 0, yaw: 0 };
   private readonly birdAt = new Vector3();
@@ -65,7 +70,9 @@ export class View {
     this.resize();
     window.addEventListener('resize', this.resize);
     this.place(sim, 1, 0);
+    const showOne = this.bird.showAll();
     await this.effects.compile();
+    showOne();
     this.weatherView.ready();
     this.splash.ready();
     this.world.ready();
@@ -80,7 +87,8 @@ export class View {
     this.weather.reset(this.lighting.time);
     this.particles.reset();
     this.splash.reset();
-    this.blur = 0;
+    this.blur = this.dripping = 0;
+    this.surfaced = false;
   }
 
   get backend(): string {
@@ -90,6 +98,8 @@ export class View {
   apply(settings: Settings): void {
     const level = QUALITY[settings.quality];
     this.lighting.choose(settings.timeOfDay);
+    this.bird.wear(settings.bird);
+    this.particles.fluff = fluffOf(settings.bird);
     this.motionBlur = settings.motionBlur;
     this.effects.use(settings.motionBlur, level.effects);
     if (settings.quality === this.quality) return;
@@ -133,8 +143,36 @@ export class View {
     if (this.autoScale.frame(ms)) this.effects.scale = this.autoScale.scale;
   }
 
+  /** The river carries the bird away from the rocks around the pipe it hit. */
+  private drift(sim: Sim): number {
+    const wet = this.bird.afloatFor;
+    if (!wet) return 0;
+    const from = sim.pipes.reduce((a, b) => (Math.abs(a.s - sim.s) < Math.abs(b.s - sim.s) ? a : b)).s;
+    return (sim.s < from ? -1 : 1) * 1.5 * (1 - Math.exp(-0.9 * wet));
+  }
+
+  /** Water thrown about by a bird that surfaces, shakes itself and paddles. */
+  private drip(dt: number): void {
+    const { afloatFor: wet, shaking } = this.bird, { here, particles: p } = this, { origin } = this.world;
+    if (wet < SURFACES) return;
+    const x = here.x + origin.x, z = here.z + origin.z;
+    if (!this.surfaced) {
+      this.surfaced = true;
+      for (let i = 0; i < 46; i++) {
+        const a = Math.random() * Math.PI * 2, out = 0.8 + Math.random() * 1.3;
+        p.burst('drop', 1, x + Math.cos(a) * 0.35, 0.1, z + Math.sin(a) * 0.35, Math.cos(a) * out, 2.2 + Math.random() * 2, Math.sin(a) * out, 0.3, 0.08);
+      }
+    }
+    this.dripping += dt * (shaking * 110 + 26 * Math.exp(-0.7 * (wet - SURFACES)) + 3);
+    for (; this.dripping >= 1; this.dripping--) {
+      const a = Math.random() * Math.PI * 2, high = shaking > 0.1;
+      const from = high ? 0.25 : 0.55, out = high ? 2.4 : 0.5;
+      p.burst('drop', 1, x + Math.cos(a) * from, high ? 0.45 : 0.05, z + Math.sin(a) * from, Math.cos(a) * out, high ? 1.3 : 1.9, Math.sin(a) * out, 0.6, 0.06);
+    }
+  }
+
   private place(sim: Sim, alpha: number, dt: number): void {
-    const s = sim.prevS + (sim.s - sim.prevS) * alpha;
+    const s = sim.prevS + (sim.s - sim.prevS) * alpha + this.drift(sim);
     const y = sim.prevY + (sim.y - sim.prevY) * alpha;
     const { here, front } = this;
     const { path, origin } = this.world;
@@ -145,7 +183,7 @@ export class View {
     here.x -= origin.x;
     here.z -= origin.z;
 
-    this.bird.update(sim, here, y, turn, dt);
+    this.bird.update(sim, here, y, turn, this.cinema.yaw, dt);
     this.pipes.update(sim.pipes, path, origin, originMoved);
     this.cinema.place(sim, path, origin, here, s, y, turn, dt);
     const aheadX = here.x - Math.sin(here.yaw) * 24, aheadZ = here.z - Math.cos(here.yaw) * 24;
@@ -159,8 +197,9 @@ export class View {
     this.fireflies.update(aheadX, aheadZ, origin);
 
     if (sim.phase !== 'paused') {
+      this.drip(dt);
       this.particles.update(dt, origin);
-      this.splash.update(dt, origin);
+      this.splash.update(dt, origin, here, MathUtils.smoothstep(this.bird.afloatFor, SURFACES, 1.5));
     }
 
     // Eases in as the camera drops behind the bird, and out after a crash.

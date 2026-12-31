@@ -17,6 +17,8 @@ const spread = (v: number) => (Math.random() * 2 - 1) * v;
 /** Sparks, water drops and loose fluff, all in one draw. Positions are kept in world space, so origin jumps don't matter. */
 export class Particles {
   readonly mesh: Mesh;
+  /** Colours of loose feathers, to match the bird. */
+  fluff: readonly number[] = LOOKS.fluff.color;
   private readonly live: Particle[] = [];
   private readonly place = new InstancedBufferAttribute(new Float32Array(COUNT * 4), 4).setUsage(DynamicDrawUsage);
   private readonly tint = new InstancedBufferAttribute(new Float32Array(COUNT * 4), 4).setUsage(DynamicDrawUsage);
@@ -42,14 +44,14 @@ export class Particles {
 
   /** Positions and velocities are in world space; `force` is how fast pieces fly apart. */
   burst(kind: keyof typeof LOOKS, count: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, force: number, radius = 0.2): void {
-    const look = LOOKS[kind];
+    const look = LOOKS[kind], colors = kind === 'fluff' ? this.fluff : look.color;
     for (let i = 0; i < count; i++) {
       if (this.live.length >= COUNT) this.live.shift();
       this.live.push({
         look, x: x + spread(radius), y: y + spread(radius * 0.5), z: z + spread(radius),
         vx: vx + spread(force), vy: vy + spread(force), vz: vz + spread(force),
         age: -Math.random() * 0.06, size: look.size * (0.6 + Math.random() * 0.8),
-        color: new Color(look.color[i % look.color.length]),
+        color: new Color(colors[i % colors.length]),
       });
     }
   }
