@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D Flappy Bird</title>
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud">
+  <div id="score" aria-live="polite" hidden><b>0</b><span>pipes</span></div>
+  <div id="cheer" aria-live="polite"></div>
+  <div id="banner" role="status"></div>
+  <div id="panel" class="card"><h1 id="title">Growing the valley…</h1><p id="hint"></p><button id="pause-menu" class="secondary" type="button" hidden>Menu</button></div>
+  <nav id="menu" class="card" aria-label="Main menu" hidden>
+    <section class="page" data-page="main">
+      <h1>3D Flappy Bird</h1>
+      <p id="menu-best"></p>
+      <button id="start" class="primary" type="button">Start Game</button>
+      <button class="secondary" type="button" data-open="graphics">Graphics</button>
+      <button class="secondary" type="button" data-open="settings">Settings</button>
+      <button class="secondary" type="button" data-open="help">How to Play</button>
+    </section>
+    <section class="page" data-page="graphics" hidden>
+      <h2>Graphics</h2>
+      <div class="row"><h3 id="l-quality">Quality</h3><div class="choices" role="group" aria-labelledby="l-quality"><button type="button" data-set="quality" data-value="low">Low</button><button type="button" data-set="quality" data-value="medium">Medium</button><button type="button" data-set="quality" data-value="high">High</button></div></div>
+      <p id="quality-note"></p>
+      <div class="row"><h3 id="l-motionBlur">Motion blur</h3><div class="choices" role="group" aria-labelledby="l-motionBlur"><button type="button" data-set="motionBlur" data-value="false">Off</button><button type="button" data-set="motionBlur" data-value="true">On</button></div></div>
+      <button class="secondary back" type="button" data-open="main">Back</button>
+    </section>
+    <section class="page" data-page="settings" hidden>
+      <h2>Settings</h2>
+      <div class="row"><h3 id="l-sound">Sound</h3><div class="choices" role="group" aria-labelledby="l-sound"><button type="button" data-set="sound" data-value="false">Off</button><button type="button" data-set="sound" data-value="true">On</button></div></div>
+      <div class="row"><h3 id="l-timeOfDay">Time of day</h3><div class="choices" role="group" aria-labelledby="l-timeOfDay"><button type="button" data-set="timeOfDay" data-value="cycle">Changes as you fly</button><button type="button" data-set="timeOfDay" data-value="morning">Morning</button><button type="button" data-set="timeOfDay" data-value="afternoon">Afternoon</button><button type="button" data-set="timeOfDay" data-value="evening">Evening</button><button type="button" data-set="timeOfDay" data-value="night">Night</button></div></div>
+      <div class="row"><h3 id="l-showFps">Frame rate display</h3><div class="choices" role="group" aria-labelledby="l-showFps"><button type="button" data-set="showFps" data-value="false">Off</button><button type="button" data-set="showFps" data-value="true">On</button></div></div>
+      <button id="reset-best" class="secondary" type="button">Reset Best Score</button>
+      <button class="secondary back" type="button" data-open="main">Back</button>
+    </section>
+    <section class="page" data-page="help" hidden>
+      <h2>How to Play</h2>
+      <ul>
+        <li><b>Flap:</b> tap, click, or press Space or Up</li>
+        <li><b>Score:</b> fly through the gaps between the pipes</li>
+        <li><b>Avoid:</b> the pipes and the river</li>
+        <li><b>Pause:</b> the pause button, Esc or P</li>
+        <li><b>Sound:</b> the speaker button or M</li>
+      </ul>
+      <button class="secondary back" type="button" data-open="main">Back</button>
+    </section>
+  </nav>
+  <button id="mute" type="button" aria-label="Turn sound off" hidden></button>
+  <button id="pause" type="button" aria-label="Pause" hidden></button>
+  <section id="gameover" class="card" role="dialog" aria-labelledby="over-title" hidden>
+    <h2 id="over-title">Game Over</h2>
+    <dl>
+      <div><dt>Score</dt><dd id="over-score">0</dd></div>
+      <div id="over-best-box"><dt id="over-best-label">Best</dt><dd id="over-best">0</dd></div>
+    </dl>
+    <button id="again" class="primary" type="button">Play Again</button>
+    <button id="over-menu" class="secondary" type="button">Menu</button>
+  </section>
+  <div id="perf" hidden><b>60</b> FPS</div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
