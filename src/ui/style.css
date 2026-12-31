@@ -76,11 +76,14 @@ body { font-family: var(--font); color: var(--cream); -webkit-tap-highlight-colo
 .choices button:not([data-value="cycle"])[data-set="timeOfDay"] { flex-basis: 40%; }
 .choices button[aria-pressed="true"] { color: var(--on-gold); background: var(--gold); font-weight: 600; }
 
-#birds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; border-radius: 20px; background: var(--panel-inset); }
-#birds button { display: grid; justify-items: center; gap: 2px; padding: 6px 0 8px; border: 0; border-radius: 15px; cursor: pointer; touch-action: manipulation;
-  font: 500 16px/1 var(--font); color: var(--cream-soft); background: transparent; transition: transform 120ms var(--ease-out), background-color 150ms ease; }
+/* One gold tile slides to the chosen bird. A fade on every button would blink when switching fast. */
+#birds { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; border-radius: 20px; background: var(--panel-inset); }
+#birds::before { content: ""; position: absolute; grid-area: 1 / 1 / 2 / 2; inset: 0; border-radius: 15px; background: var(--gold);
+  transform: translateX(calc((100% + 6px) * var(--at, 0))); transition: transform 180ms var(--ease-out); }
+#birds button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 0 8px; border: 0; border-radius: 15px; cursor: pointer; touch-action: manipulation;
+  font: 500 16px/1 var(--font); color: var(--cream-soft); background: transparent; transition: transform 120ms var(--ease-out); }
 #birds svg { width: 56px; height: 56px; padding: 6px; border-radius: 50%; background: #bfe3e6; overflow: visible; transition: transform 200ms var(--ease-out); }
-#birds button[aria-pressed="true"] { color: var(--on-gold); background: var(--gold); font-weight: 600; }
+#birds button[aria-pressed="true"] { color: var(--on-gold); font-weight: 600; }
 #birds button[aria-pressed="true"] svg { transform: scale(1.06); background: var(--cream); }
 #birds button:active { transform: scale(0.97); }
 
@@ -128,7 +131,7 @@ body { font-family: var(--font); color: var(--cream); -webkit-tap-highlight-colo
 @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
 @media (prefers-reduced-motion: reduce) {
   @keyframes rise { from { opacity: 0; } }
-  .primary, .secondary, .choices button, #birds button, #birds svg { transition: none; }
+  .primary, .secondary, .choices button, #birds::before, #birds button, #birds svg { transition: none; }
 }
 
 /* Cartoon titles for places, times of day and weather: left of the flight path. */

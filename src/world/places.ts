@@ -1,6 +1,5 @@
 import { smoothstep } from '../core/noise';
-import { CONFIG as C } from '../game/config';
-import { Sim } from '../game/sim';
+import { tunnelAt } from '../game/course';
 
 /** How much of each special place there is somewhere. All zero is the green valley. */
 export interface PlaceMix { autumn: number; snow: number; desert: number; blossom: number }
@@ -14,27 +13,13 @@ export const PLACES: readonly { kind: PlaceKind; name: string }[] = [
   { kind: 'desert', name: 'Desert oasis' },
   { kind: 'blossom', name: 'Blossom valley' },
 ];
-/** Seconds of flying in each place. */
-export const STAY = 35;
-/** Metres either side of a border over which one place turns into the next. */
+/** Metres either side of a border over which one place turns into the next: all of it out of sight, inside a tunnel. */
 export const BLEND = 20;
 
-/**
- * Where the places meet, in metres along the river. The bird's speed depends only on the pipes it has passed,
- * so the distance covered in that time is known in advance, and is the same for everyone.
- */
-const borders: number[] = [];
-let at = 0, clock = 0, passed = 0, nextPipe: number = C.firstPipe;
+/** Where the places meet, in metres along the river: halfway through each tunnel. */
 export function borderAfter(visit: number): number {
-  while (borders.length <= visit) {
-    const goal = (borders.length + 1) * STAY, speed = Sim.speedAt(passed), arrives = clock + (nextPipe - at) / speed;
-    if (arrives >= goal) { borders.push(at + (goal - clock) * speed); continue; }
-    clock = arrives;
-    at = nextPipe;
-    passed++;
-    nextPipe += C.spacing[0] + (C.spacing[1] - C.spacing[0]) * Sim.difficulty(passed);
-  }
-  return borders[visit]!;
+  const { mouth, exit } = tunnelAt(visit);
+  return (mouth + exit) / 2;
 }
 
 let first = 0;

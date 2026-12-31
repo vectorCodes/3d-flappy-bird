@@ -5,13 +5,14 @@ import { bindInput } from './core/input';
 import { FixedStep } from './core/loop';
 import { loadSettings, saveSettings } from './core/settings';
 import { CONFIG } from './game/config';
+import { tunnelAt, tunnelsBefore } from './game/course';
 import { Sim } from './game/sim';
 import { loadAssets } from './render/assets';
 import { View } from './render/view';
 import { Hud } from './ui/hud';
 import { Menu } from './ui/menu';
 import { dayTitle, PLACE_TITLES } from './ui/titles';
-import { placeOf, visitAt } from './world/places';
+import { placeOf } from './world/places';
 import { partOfDay } from './world/weather';
 
 /** Seconds to see it splash, pop up and shake itself before the result appears, and the longest that may take after a crash. */
@@ -46,13 +47,14 @@ async function start(): Promise<void> {
     sound.prepare();
 
     /** What this run has already shown. `splashed` is when the bird reached the river, in seconds after the crash. */
-    const fresh = () => ({ score: 0, crashed: false, splashed: Infinity, gasped: false, visit: -1, part: -1 });
+    const fresh = () => ({ score: 0, crashed: false, splashed: Infinity, gasped: false, visit: -1, part: -1, pulled: -1, spinHint: -1 });
     let seen = fresh();
     const restart = () => { sim.reset(newSeed()); view.reset(sim.seed); hud.banner.clear(); seen = fresh(); };
     const press = () => {
+      const { spins } = sim;
       if (sim.press()) { restart(); return; }
       sound.wake();
-      if (sim.phase === 'playing') sound.play('flap');
+      if (sim.phase === 'playing') sound.play(sim.spins > spins ? 'spin' : 'flap');
     };
     const pause = () => { sim.pause(); sound.sleep(); };
     const changed = () => { saveSettings(settings); apply(); };
@@ -86,8 +88,15 @@ async function start(): Promise<void> {
     /** Titles, sounds and bursts for whatever just happened. None of it touches the flight. */
     const react = () => {
       if (sim.phase === 'playing') {
-        const visit = visitAt(sim.s), part = partOfDay(view.lighting.time), { kind } = placeOf(visit);
-        if (visit !== seen.visit) { seen.visit = visit; hud.banner.show(PLACE_TITLES[kind]); }
+        // The new place is announced as the bird bursts out of the tunnel, not while it is still hidden.
+        const visit = tunnelsBefore(sim.s), part = partOfDay(view.lighting.time), { kind } = placeOf(visit);
+        if (visit !== seen.visit) {
+          if (seen.visit >= 0) { sound.play('burst'); view.celebrate('milestone', sim.speed); hud.say('Tap to fly!'); }
+          seen.visit = visit;
+          hud.banner.show(PLACE_TITLES[kind]);
+        }
+        if (sim.guided && seen.pulled !== sim.rides) { seen.pulled = sim.rides; sound.play('pull'); }
+        if (sim.guided && seen.spinHint !== sim.rides && sim.s > tunnelAt(sim.rides).mouth) { seen.spinHint = sim.rides; hud.say('Tap to spin!'); }
         if (part !== seen.part) { seen.part = part; hud.banner.show(dayTitle(part, view.weather.plan[part]!, kind)); }
       }
       if (sim.score > seen.score) {
@@ -117,7 +126,7 @@ async function start(): Promise<void> {
       view.pace(ms);
       view.render(sim, alpha, Math.min(ms / 1000, 0.1), menu.isOpen);
       react();
-      sound.update(view.lighting.night, sim.phase === 'playing' ? sim.speed / CONFIG.speed[1] : 0, view.sky);
+      sound.update(view.lighting.night, sim.phase === 'playing' ? sim.speed / CONFIG.speed[1] : 0, view.shelter, view.inside, sim.guided && sim.phase === 'playing');
       hud.update(sim, menu.isOpen, sim.sinceDeath >= Math.min(seen.splashed + SPLASH_TIME, FALL_TIME));
       hud.recordFrame(ms);
     });

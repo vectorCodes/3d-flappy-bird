@@ -1,7 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial,
   MeshStandardNodeMaterial, Vector3,
-  type Material,
+  type Material, type Node,
 } from 'three/webgpu';
 import {
   attribute, cameraPosition, float, floor, fract, instanceIndex, mix, normalGeometry, normalViewGeometry, normalWorldGeometry, positionGeometry,
@@ -11,6 +11,7 @@ import { BIRD_KINDS, FEATHERED, LOOKS, type BirdKind } from '../core/birds';
 import type { Sim } from '../game/sim';
 import type { PathPoint } from '../world/path';
 import type { Assets, PipParts } from './assets';
+import { birdInside, caveGlow } from './cave';
 import { ambientLight, nightAmount } from './lighting';
 import { glow } from './materials';
 
@@ -46,6 +47,10 @@ export class BirdView {
   private readonly head = new Group();
   private readonly stars = dizzyStars();
   private kind: BirdKind = 'chick';
+  /** How far it has spun in a tunnel, and how far it should have, in turns. */
+  private spun = 0;
+  /** 0..1, how fast it is spinning. */
+  spinning = 0;
   /** Lets wing tips trail behind the shoulder on each beat. */
   private readonly bend = uniform(0);
   private angle = 0;
@@ -100,7 +105,20 @@ export class BirdView {
     }
     this.addPip(pip, pupil);
     this.root.add(this.body, this.stars);
+    this.dimInTunnels();
     this.wear(this.kind);
+  }
+
+  /** Less daylight in a tunnel, and some of the mushrooms' colour instead. */
+  private dimInTunnels(): void {
+    const done = new Set<Material>();
+    this.body.traverse((o) => {
+      const m = o instanceof Mesh ? o.material as Material : null;
+      if (!(m instanceof MeshStandardNodeMaterial) || done.has(m)) return;
+      done.add(m);
+      m.aoNode = (m.aoNode as Node<'float'> | null ?? float(1)).mul(birdInside.mul(0.45).oneMinus());
+      if (m.colorNode) m.emissiveNode = (m.emissiveNode as Node<'vec3'> | null ?? vec3(0)).add((m.colorNode as Node<'vec3'>).mul(caveGlow.add(0.35)).mul(birdInside.mul(0.3)));
+    });
   }
 
   private addPip(parts: PipParts, pupil: Material): void {
@@ -157,7 +175,9 @@ export class BirdView {
     }
   }
 
-  reset(): void { this.pitch = this.roll = this.afloatFor = this.shaking = 0; }
+  get angleOfSpin(): number { return this.spun * Math.PI * 2; }
+
+  reset(): void { this.pitch = this.roll = this.afloatFor = this.shaking = this.spun = this.spinning = 0; }
 
   /** `p` is relative to the floating origin. After a fall it turns to face the camera, which looks along `cameraYaw`. */
   update(sim: Sim, p: PathPoint, y: number, turn: number, cameraYaw: number, dt: number): void {
@@ -189,8 +209,12 @@ export class BirdView {
       this.pitch += (target - this.pitch) * (1 - Math.exp(-rate * dt));
     }
     this.roll += ((afloat ? Math.sin(wet * 1.6) * 0.1 : dead ? 0.35 : MathUtils.clamp(turn * 3, -0.4, 0.4)) - this.roll) * (1 - Math.exp(-6 * dt));
+    // One turn for each tap in a tunnel; quick taps add up to a faster spin.
+    const left = calm.matches ? 0 : sim.spins - this.spun;
+    this.spun = left > 0.002 ? this.spun + left * (1 - Math.exp(-7 * dt)) : sim.spins;
+    this.spinning = Math.min(left * 1.6, 1);
     const wobble = Math.sin(wet * 40) * this.shaking;
-    this.body.rotation.set(this.pitch, 0, this.roll + (pip ? 0 : wobble * 0.3));
+    this.body.rotation.set(this.pitch, 0, this.roll + (pip ? 0 : wobble * 0.3) + this.spun * Math.PI * 2);
 
     // One strong beat per flap, settling into a glide with a slight tremble.
     const t = Math.min(sim.sinceFlap / 0.36, 1);

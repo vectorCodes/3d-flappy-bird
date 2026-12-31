@@ -15,8 +15,9 @@ The game opens on a menu where you pick who flies (a chick, a crow, or Pip, a bo
 Flap with a tap, click, Space or Up. Pause with the pause button, Esc or P. M toggles sound, B motion blur and F the frame-rate display (on by default in dev).
 
 - `src/game`: rules and tuning (`config.ts`), with no rendering code
+- `src/game/course.ts`: where every pipe and tunnel stands, worked out from the speed rules, the same for everyone. A tunnel joins each place to the next: after the last pipe the wind takes over (`sim.guided`), nobody can crash or score, and taps only spin the bird. Control comes back at the first tap after the way out, or 2 seconds later. `src/render/tunnel.ts` bends one set of meshes along the river for each tunnel; `cave.ts` holds the light inside, shared by the water, haze and bird
 - `src/world`: endless valley. The river path and terrain are pure functions of the seed; nine chunks are rebuilt in place as the bird moves
-- `src/world/places.ts`: green valley, autumn forest, snowy pines, desert oasis and blossom valley, 35 seconds each. A run starts in a random one, and all five come up before any repeats. `pyramids.ts` places the desert's pyramids; `src/render/place.ts` tells every shader which place a point is in
+- `src/world/places.ts`: green valley, autumn forest, snowy pines, desert oasis and blossom valley, 20 seconds of flying in the first and 35 in each of the others. Borders are halfway through each tunnel. A run starts in a random one, and all five come up before any repeats. `pyramids.ts` places the desert's pyramids; `src/render/place.ts` tells every shader which place a point is in
 - `src/world/weather.ts`: fog, rain and leaves, a different mix each run; `src/render/weather.ts` draws them. Looks and sound only, never the flight
 - `src/core/birds.ts`: the characters and their colours. They differ only in looks: hits, flight and scoring are the same. Pip is our own design, so don't make him look like another game's character. `src/render/bird.ts` animates them, `src/ui/faces.ts` draws the menu's faces
 - `src/audio.ts`: every sound, made in code, with no recordings

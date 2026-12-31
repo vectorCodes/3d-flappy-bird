@@ -29,6 +29,7 @@ export interface Assets {
   waterNormal: Texture; water: Texture; stone: Surface; feather: Texture;
   pipe: Record<'lip' | 'shaft' | 'elbow' | 'rocks', BufferGeometry>;
   birds: Record<Feathered, BirdParts>; pip: PipParts;
+  tunnel: Record<'mouth' | 'mushrooms' | 'roots' | 'icicles', BufferGeometry>;
   grassClump: BufferGeometry; flower: BufferGeometry; rockShape: BufferGeometry; pyramid: BufferGeometry;
 }
 
@@ -46,7 +47,7 @@ export async function loadAssets(): Promise<Assets> {
     const [color, normal] = await Promise.all([image(name, isColor), image(`${name}-n`, false)]);
     return { color, normal };
   };
-  const [sky, plants, props, grass, sand, rock, bark, leaf, needle, treeFar, waterNormal, water, stone, feather, clouds, stars, moon, desert, frond, desertFar, pine, birds, pip] = await Promise.all([
+  const [sky, plants, props, grass, sand, rock, bark, leaf, needle, treeFar, waterNormal, water, stone, feather, clouds, stars, moon, desert, frond, desertFar, pine, birds, pip, tunnel] = await Promise.all([
     new HDRLoader().setDataType(FloatType).loadAsync(url('sky.hdr')),
     new GLTFLoader().loadAsync(url('plants.glb')),
     new GLTFLoader().loadAsync(url('props.glb')),
@@ -55,12 +56,12 @@ export async function loadAssets(): Promise<Assets> {
     image('clouds', false), image('stars', false), image('moon', true),
     new GLTFLoader().loadAsync(url('desert.glb')), image('frond', true), image('desert-far', true),
     new GLTFLoader().loadAsync(url('pine.glb')),
-    new GLTFLoader().loadAsync(url('birds.glb')), new GLTFLoader().loadAsync(url('pip.glb')),
+    new GLTFLoader().loadAsync(url('birds.glb')), new GLTFLoader().loadAsync(url('pip.glb')), new GLTFLoader().loadAsync(url('tunnel.glb')),
   ]);
 
   // The pine comes last, because it replaces the thinner one in plants.glb.
   const shapes = new Map<string, BufferGeometry>();
-  for (const file of [plants, props, desert, pine, birds, pip]) file.scene.traverse((o) => {
+  for (const file of [plants, props, desert, pine, birds, pip, tunnel]) file.scene.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     const g = o.geometry as BufferGeometry;
     // The colour channel carries shader data, so rename it to stop three.js tinting with it.
@@ -94,6 +95,7 @@ export async function loadAssets(): Promise<Assets> {
     pipe: { lip: shape('pipe-lip'), shaft: shape('pipe-shaft'), elbow: shape('pipe-elbow'), rocks: shape('pipe-rocks') },
     birds: Object.fromEntries(FEATHERED.map((kind) => [kind, birdParts(kind)])) as Record<Feathered, BirdParts>,
     pip: Object.fromEntries(PIP_PARTS.map((part) => [part, shape(`pip-${part}`)])) as PipParts,
+    tunnel: { mouth: shape('tunnel-mouth'), mushrooms: shape('tunnel-mushrooms'), roots: shape('tunnel-roots'), icicles: shape('tunnel-icicles') },
     grassClump: shape('grass'), flower: shape('flower'), rockShape: shape('rock'), pyramid: shape('pyramid'),
   };
 }

@@ -93,6 +93,22 @@ export const SOUNDS = {
     noise(ctx, out, at + 0.08, 0.22, 0.07, 'bandpass', 1500, 2600, 0.08); // a gasp for air
     for (let i = 0; i < 7; i++) noise(ctx, out, at + 0.62 + i * 0.075, 0.06, 0.13, 'highpass', 2600, 4200, 0.012); // shaking it off
   },
+  /** The wind takes hold. */
+  pull(ctx: Ctx, out: AudioNode, at: number) {
+    noise(ctx, out, at, 2.4, 0.42, 'bandpass', 260, 1500, 1.5);
+    noise(ctx, out, at + 0.3, 2.1, 0.16, 'highpass', 900, 3800, 1.4);
+    tone(ctx, out, at, 2.2, 0.1, 90, 240, 'sine', 1.4);
+  },
+  spin(ctx: Ctx, out: AudioNode, at: number) {
+    const pitch = between(0.9, 1.15);
+    noise(ctx, out, at, 0.34, 0.4, 'bandpass', 500 * pitch, 2400 * pitch, 0.1);
+    tone(ctx, out, at, 0.3, 0.07, 420 * pitch, 980 * pitch, 'triangle', 0.05);
+  },
+  /** Out into the open. */
+  burst(ctx: Ctx, out: AudioNode, at: number) {
+    noise(ctx, out, at, 1.1, 0.4, 'lowpass', 3600, 400, 0.05);
+    [0, 2, 4, 5, 7].forEach((n, i) => bell(ctx, out, at + 0.05 + i * 0.075, NOTES[n]!, 0.15));
+  },
   bird(ctx: Ctx, out: AudioNode, at: number) {
     const base = between(2300, 4200), notes = Math.floor(between(2, 6)), rise = between(0.75, 1.35), gap = between(0.09, 0.17);
     for (let i = 0; i < notes; i++) tone(ctx, out, at + i * gap, gap * 0.75, 0.05, base * between(0.94, 1.06), base * rise, 'sine', 0.015);
@@ -105,7 +121,7 @@ export const SOUNDS = {
   },
 };
 
-export type SoundName = 'flap' | 'pass' | 'milestone' | 'crash' | 'splash' | 'surface';
+export type SoundName = 'flap' | 'pass' | 'milestone' | 'crash' | 'splash' | 'surface' | 'pull' | 'spin' | 'burst';
 
 /** One audio device for the whole visit; each run wakes it on the first flap and puts it back to sleep. */
 class Sound {
@@ -115,6 +131,8 @@ class Sound {
   private wildlife!: GainNode;
   private wind!: GainNode;
   private rain!: GainNode;
+  /** How much every sound echoes: only in a tunnel. */
+  private cave!: GainNode;
   private nextBird = 0;
   private nextCricket = 0;
   private nextOwl = 0;
@@ -154,14 +172,16 @@ class Sound {
     if (ctx && this.on && this.awake) SOUNDS[name](ctx, this.effects, ctx.currentTime, score);
   }
 
-  /** Call every frame: birds by day, crickets and an owl by night, and wind that follows the speed. Rain patters; rain and snow hush the animals. */
-  update(night: number, speed: number, weather: { rain: number; leaves: number; snowfall: number }): void {
+  /** Call every frame: birds by day, crickets and an owl by night, and wind that follows the speed. Rain patters; rain and snow hush the animals.
+   * `inside` a tunnel, 0 to 1, everything echoes and the animals fall silent; `pulled` is the wind carrying the bird. */
+  update(night: number, speed: number, weather: { rain: number; leaves: number; snowfall: number }, inside: number, pulled: boolean): void {
     const { ctx } = this;
     if (!ctx || !this.on || !this.awake || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    this.wind.gain.setTargetAtTime(speed * 0.05 + weather.leaves * 0.05 + weather.snowfall * 0.07, now, 0.4);
+    this.wind.gain.setTargetAtTime(speed * 0.05 + weather.leaves * 0.05 + weather.snowfall * 0.07 + (pulled ? 0.1 : 0), now, 0.4);
+    this.cave.gain.setTargetAtTime(inside * 0.45, now, 0.15);
     this.rain.gain.setTargetAtTime(weather.rain, now, 0.3);
-    const dry = weather.rain < 0.4 && weather.snowfall < 0.2;
+    const dry = inside < 0.3 && weather.rain < 0.4 && weather.snowfall < 0.2;
     if (now > this.nextBird) {
       this.nextBird = now + between(0.7, 2.6);
       if (night < 0.25 && dry) SOUNDS.bird(ctx, this.somewhere(), now);
@@ -189,6 +209,9 @@ class Sound {
     const echo = ctx.createDelay(1), tail = ctx.createGain();
     echo.delayTime.value = 0.23;
     tail.gain.value = 0.28;
+    this.cave = ctx.createGain();
+    this.cave.gain.value = 0;
+    this.effects.connect(this.cave).connect(echo);
     this.wildlife.connect(echo).connect(tail).connect(echo);
     tail.connect(this.master);
     this.loop(bus(0.1), 'lowpass', 620); // the river's body

@@ -1,22 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/game/config';
+import { tunnelAt } from '../src/game/course';
 import { createRng } from '../src/core/rng';
 import { Sim } from '../src/game/sim';
-import { amountOf, borderAfter, mixAt, pickStart, placeOf, PLACES, STAY, visitAt } from '../src/world/places';
+import { amountOf, borderAfter, mixAt, BLEND, pickStart, placeOf, PLACES, visitAt } from '../src/world/places';
 
 describe('places', () => {
-  it('changes on time in real flight, for ten places', () => {
+  it('changes halfway through each tunnel, after 20 seconds of flying and then every 35', () => {
     const sim = new Sim(5);
+    let flown = 0;
     sim.press();
-    for (let step = 1; step <= (10 * STAY) / CONFIG.step; step++) {
+    while (sim.rides < 10) {
       const p = sim.pipes.find((q) => q.s + CONFIG.lipRadius + CONFIG.birdRadius > sim.s)!;
-      sim.y = p.gapY; // a perfect pilot
-      sim.vy = 0;
-      sim.step();
-      if (step % Math.round(STAY / CONFIG.step) === 0) {
-        const visit = Math.round((step * CONFIG.step) / STAY);
-        expect(Math.abs(sim.s - borderAfter(visit - 1))).toBeLessThan(0.5);
+      const { mouth, exit } = tunnelAt(sim.rides);
+      if (!sim.guided) { sim.y = p.gapY; sim.vy = 0; } // a perfect pilot
+      if (sim.s < tunnelAt(sim.rides).from) flown += CONFIG.step;
+      else if (flown) {
+        // Never cut short, and at most a couple of pipes over.
+        const { first, every, glide } = CONFIG.tunnel, wanted = sim.rides ? every : first;
+        expect(flown).toBeGreaterThan(wanted - glide - 0.1);
+        expect(flown).toBeLessThan(wanted + 2);
+        flown = 0;
       }
+      const inside = sim.s > mouth + BLEND && sim.s < exit - BLEND, before = visitAt(sim.s);
+      sim.step();
+      if (visitAt(sim.s) !== before) expect(inside).toBe(true);
     }
     expect(sim.phase).toBe('playing');
   });

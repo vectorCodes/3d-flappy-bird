@@ -46,6 +46,7 @@ export class Menu {
 
   /** Marks the current choices; call after a setting changes elsewhere. */
   refresh(): void {
+    el('birds').style.setProperty('--at', String(BIRD_KINDS.indexOf(this.settings.bird)));
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-set]')) {
       b.setAttribute('aria-pressed', String(String(this.settings[b.dataset.set as keyof Settings]) === b.dataset.value));
     }

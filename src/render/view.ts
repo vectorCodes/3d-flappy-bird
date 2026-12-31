@@ -2,6 +2,7 @@ import { MathUtils, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from 'th
 import { fluffOf } from '../core/birds';
 import type { Settings } from '../core/settings';
 import { CONFIG } from '../game/config';
+import { tunnelsBefore, tunnelAt } from '../game/course';
 import type { Sim } from '../game/sim';
 import type { PathPoint } from '../world/path';
 import { mixAt, pickStart, type PlaceMix } from '../world/places';
@@ -19,7 +20,11 @@ import { Particles } from './particles';
 import { PipesView } from './pipes';
 import { QUALITY } from './quality';
 import { Splash } from './splash';
+import { birdInside, cameraInside } from './cave';
+import { TunnelView } from './tunnel';
 import { WeatherView } from './weather';
+
+const EXPOSURE = 1.12;
 
 export class View {
   readonly renderer = new WebGPURenderer({ antialias: false }) /* edges are smoothed in Effects */;
@@ -39,6 +44,12 @@ export class View {
   private readonly weatherView = new WeatherView();
   private readonly bird: BirdView;
   private readonly pipes: PipesView;
+  private readonly tunnel: TunnelView;
+  /** The weather that reaches the bird: none of it falls inside a tunnel. */
+  readonly shelter: Sky = { ...this.sky };
+  /** 0..1, how deep inside a tunnel the bird is. */
+  inside = 0;
+  private glitter = 0;
   private readonly effects: Effects;
   autoScale = new AutoScale();
   private motionBlur = true;
@@ -60,7 +71,8 @@ export class View {
     this.bird = new BirdView(assets);
     this.pipes = new PipesView(assets, materials);
     this.splash = new Splash(assets.water);
-    this.scene.add(this.bird.root, this.pipes.root, this.world.root, this.fireflies.mesh, this.particles.mesh, this.splash.root, this.weatherView.root);
+    this.tunnel = new TunnelView(assets, materials);
+    this.scene.add(this.tunnel.root, this.bird.root, this.pipes.root, this.world.root, this.fireflies.mesh, this.particles.mesh, this.splash.root, this.weatherView.root);
     this.effects = new Effects(this.renderer, this.scene, this.camera);
   }
 
@@ -75,6 +87,7 @@ export class View {
     showOne();
     this.weatherView.ready();
     this.splash.ready();
+    this.tunnel.ready = true;
     this.world.ready();
   }
 
@@ -87,6 +100,8 @@ export class View {
     this.weather.reset(this.lighting.time);
     this.particles.reset();
     this.splash.reset();
+    this.tunnel.reset();
+    this.renderer.toneMappingExposure = EXPOSURE;
     this.blur = this.dripping = 0;
     this.surfaced = false;
   }
@@ -143,6 +158,31 @@ export class View {
     if (this.autoScale.frame(ms)) this.effects.scale = this.autoScale.scale;
   }
 
+  /** Works out how deep inside a tunnel we are. Eyes adjust to the dark slowly, so the way out is dazzling. */
+  private enter(s: number, dt: number): void {
+    const { smoothstep } = MathUtils;
+    const deep = (at: number) => {
+      const { mouth, exit } = tunnelAt(tunnelsBefore(at));
+      return smoothstep(at, mouth, mouth + 8) * (1 - smoothstep(at, exit - 7, exit));
+    };
+    this.inside = birdInside.value = deep(s);
+    cameraInside.value = deep(s - 6.2);
+    const wanted = EXPOSURE * (1 + 0.4 * cameraInside.value);
+    this.renderer.toneMappingExposure += (wanted - this.renderer.toneMappingExposure) * (1 - Math.exp(-2.2 * dt));
+  }
+
+  /** A trail of sparks from both wingtips while it spins. */
+  private sparkle(sim: Sim, dt: number): void {
+    const { spinning } = this.bird, { here, birdAt } = this, { origin } = this.world;
+    if (!spinning || sim.phase !== 'playing') return;
+    this.glitter += dt * 110 * spinning;
+    for (; this.glitter >= 1; this.glitter--) {
+      const side = (Math.random() < 0.5 ? -1 : 1) * 0.75, a = this.bird.angleOfSpin;
+      this.particles.burst('spark', 1, here.x + origin.x + Math.cos(here.yaw) * Math.cos(a) * side, birdAt.y + Math.sin(a) * side, here.z + origin.z - Math.sin(here.yaw) * Math.cos(a) * side,
+        -Math.sin(here.yaw) * sim.speed * 0.7, 0.8, -Math.cos(here.yaw) * sim.speed * 0.7, 0.7, 0.08);
+    }
+  }
+
   /** The river carries the bird away from the rocks around the pipe it hit. */
   private drift(sim: Sim): number {
     const wet = this.bird.afloatFor;
@@ -185,19 +225,23 @@ export class View {
 
     this.bird.update(sim, here, y, turn, this.cinema.yaw, dt);
     this.pipes.update(sim.pipes, path, origin, originMoved);
+    this.tunnel.update(s, path, origin, sim.phase === 'paused' ? 0 : dt);
+    this.enter(s, dt);
     this.cinema.place(sim, path, origin, here, s, y, turn, dt);
     const aheadX = here.x - Math.sin(here.yaw) * 24, aheadZ = here.z - Math.cos(here.yaw) * 24;
     if (sim.phase !== 'paused') {
       this.weather.step(this.lighting.time, dt);
       skyOver(this.weather, mixAt(s, this.placeMix), this.sky);
       this.lighting.advance(dt, this.sky, this.placeMix);
-      this.weatherView.update(this.sky, here, origin, sim.phase === 'playing' ? sim.speed : 0, dt);
+      for (const key of Object.keys(this.sky) as (keyof Sky)[]) this.shelter[key] = this.sky[key] * (1 - this.inside);
+      this.weatherView.update(this.shelter, here, origin, sim.phase === 'playing' ? sim.speed : 0, dt);
     }
     this.lighting.follow(aheadX, aheadZ);
     this.fireflies.update(aheadX, aheadZ, origin);
 
     if (sim.phase !== 'paused') {
       this.drip(dt);
+      this.sparkle(sim, dt);
       this.particles.update(dt, origin);
       this.splash.update(dt, origin, here, MathUtils.smoothstep(this.bird.afloatFor, SURFACES, 1.5));
     }

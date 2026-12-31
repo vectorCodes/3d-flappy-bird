@@ -7,6 +7,7 @@ import {
 import { CHANNEL } from '../world/terrain';
 import { TREE_BANDS } from '../world/limits';
 import type { Assets, Surface } from './assets';
+import { caveGlow, covered } from './cave';
 import { ambientLight, hazeColor, nightAmount, skyColor, sunDirection, sunLight, rainAmount, wetness } from './lighting';
 import { originOffset, PERIOD, placeAt, placeHere } from './place';
 import { rainRings } from './weather';
@@ -134,7 +135,12 @@ export function createMaterials(assets: Assets) {
     const ice = place.y.mul(smoothstep(0.62, 0.5, depth.sub(crowns.mul(0.75)).add(0.3)));
     const cold = mix(water, vec3(0.03, 0.13, 0.2), place.y.mul(0.6));
     river.colorNode = mix(mix(mix(cold, SNOW.mul(vec3(0.8, 0.95, 1)), ice), vec3(water.dot(vec3(0.3, 0.55, 0.15))).mul(vec3(0.62, 0.9, 0.9)), rainAmount.mul(0.6)), vec3(0.8, 0.85, 0.82), foam);
-    river.emissiveNode = reflection.mul(foam.oneMinus()).mul(ice.mul(0.75).oneMinus());
+    // Under a tunnel's roof it mirrors dark stone and glowing mushrooms instead of the sky.
+    const roof = covered(positionWorld).mul(smoothstep(4.3, 3.5, across)).toVar();
+    const lamps = caveGlow.mul(crowns.pow(2).mul(0.5).add(0.05)).mul(fresnel.mul(1.6).add(0.1));
+    river.colorNode = (river.colorNode as Vec3Node).mul(roof.mul(0.75).oneMinus());
+    river.aoNode = roof.mul(0.8).oneMinus();
+    river.emissiveNode = mix(reflection.mul(foam.oneMinus()).mul(ice.mul(0.75).oneMinus()), lamps, roof.mul(0.92));
     river.opacityNode = mix(float(0.22), float(0.9), deep).max(fresnel).max(foam).max(ice.mul(0.93)).mul(smoothstep(-0.02, 0.03, depth));
     river.normalNode = toView(n);
   }

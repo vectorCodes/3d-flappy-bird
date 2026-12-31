@@ -67,7 +67,7 @@ We can realistically match the feel of the reference frame, and beat it on clari
 3. ✅ **One beautiful scene:** bird, pipes, river, foliage and lighting. *Done when it holds up beside the reference screenshot.*
    - ✅ **Day cycle** (added on request): morning, afternoon, evening and night, 30 seconds each, with moon, stars and fireflies.
 4. ✅ **Effects and speed** (automatic resolution, glow, sun shafts, motion blur, quality levels)**:** post-processing and presets. *Done at 60 fps.*
-5. ✅ **Polish** (menu, three characters, settings, pause, high score, sound, five places, weather, titles, splash)**:** still open is testing on slower laptops.
+5. ✅ **Polish** (menu, three characters, settings, pause, high score, sound, five places, weather, titles, splash, tunnels)**:** still open is testing on slower laptops.
 
 **Estimate:** a few minutes for step 1 and about an hour of Claude's working time for all five, plus playtesting. Step 3 is the least certain because it depends on visual tuning.
 

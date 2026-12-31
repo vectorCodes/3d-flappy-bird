@@ -34,7 +34,12 @@ export class Hud {
     if (!calm) this.score.firstElementChild!.animate(
       [{ transform: 'scale(1)' }, { transform: `scale(${message ? 1.45 : 1.18})`, offset: 0.3 }, { transform: 'scale(1)' }],
       { duration: message ? 420 : 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
-    if (!message) return;
+    if (message) this.say(message);
+  }
+
+  /** A short message under the score. */
+  say(message: string): void {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cheer = el('cheer'), from = calm ? 'none' : 'translateY(14px) scale(0.9)';
     cheer.textContent = message;
     cheer.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none', offset: 0.12 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 1700, easing: 'ease-out' });

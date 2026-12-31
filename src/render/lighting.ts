@@ -12,6 +12,7 @@ import { VIEW_DISTANCE } from '../world/limits';
 import type { PlaceMix } from '../world/places';
 import type { Sky } from '../world/weather';
 import type { Assets } from './assets';
+import { cameraInside, covered } from './cave';
 
 type Vec3Node = Node<'vec3'>;
 
@@ -102,7 +103,7 @@ export class Lighting {
     // A little extra mist lying along the river.
     const mist = float(1).sub(smoothstep(0, 9, positionWorld.y)).mul(smoothstep(mix(float(25), float(42), fogAmount), 110, ray.length()))
       .mul(mix(float(0.22), float(0.5), fogAmount));
-    scene.fogNode = fog(hazeColor(ray.normalize()), far.add(mist).clamp());
+    scene.fogNode = fog(hazeColor(ray.normalize()), far.add(mist).clamp().mul(cameraInside.mul(covered(positionWorld)).oneMinus())); // no bright haze under a roof
 
     const { sun } = this;
     sun.castShadow = true;
